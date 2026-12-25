@@ -5,5 +5,6 @@ public enum DataType {
     STRING,
     STRING_LIST,
     LIST,
-    INT
+    INT,
+    DOUBLE
 }

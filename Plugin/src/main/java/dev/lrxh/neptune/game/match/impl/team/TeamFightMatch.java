@@ -140,7 +140,6 @@ public class TeamFightMatch extends Match implements ITeamFightMatch {
         participant.setDead(true);
 
         MatchTeam team = getParticipantTeam(participant);
-        team.deadParticipants().add(participant);
         if (!participant.isDisconnected() && !participant.isLeft()) {
             if (getKit().is(KitRule.BED_WARS)) {
                 if (!participant.isBedBroken()) {
@@ -158,8 +157,13 @@ public class TeamFightMatch extends Match implements ITeamFightMatch {
             sendDeathMessage(participant);
         }
 
+        if (!team.deadParticipants().contains(participant)) {
+            team.deadParticipants().add(participant);
+        }
+
+        // a player who is waiting to respawn is not out yet
         boolean allOut = team.participants().stream()
-                .allMatch(p -> (p.isDead() && !getKit().is(KitRule.BRIDGES)) || p.isDisconnected() || p.isLeft());
+                .allMatch(p -> team.deadParticipants().contains(p) || p.isDisconnected() || p.isLeft());
 
         if (allOut) {
             this.setEnded(true);

@@ -8,6 +8,7 @@ import dev.lrxh.neptune.configs.impl.MessagesLocale;
 import dev.lrxh.neptune.configs.impl.SettingsLocale;
 import dev.lrxh.neptune.game.kit.Kit;
 import dev.lrxh.neptune.game.kit.impl.KitRule;
+import dev.lrxh.neptune.game.match.FireballService;
 import dev.lrxh.neptune.game.match.Match;
 import dev.lrxh.neptune.game.match.BridgesService;
 import dev.lrxh.neptune.game.match.impl.MatchState;
@@ -312,6 +313,46 @@ public class MatchListener implements Listener {
     }
 
     @EventHandler
+    public void onFireballUse(PlayerInteractEvent event) {
+        if (!event.getAction().isRightClick() || event.getHand() == null) return;
+        Player player = event.getPlayer();
+        if (player.getInventory().getItem(event.getHand()).getType() != Material.FIRE_CHARGE) return;
+
+        getMatchForPlayer(player).ifPresent(match -> {
+            if (!match.getKit().is(KitRule.FIREBALLS)) return;
+            event.setCancelled(true);
+            FireballService.launch(match, player, event.getHand());
+        });
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFireballDamage(EntityDamageByEntityEvent event) {
+        if (!FireballService.isFireball(event.getDamager()) || !(event.getEntity() instanceof Player victim)) return;
+        getMatchForPlayer(victim).ifPresent(match -> {
+            if (!match.getKit().is(KitRule.DAMAGE)) return;
+            boolean self = victim.equals(((Projectile) event.getDamager()).getShooter());
+            double damage = (self ? SettingsLocale.FIREBALL_SELF_DAMAGE : SettingsLocale.FIREBALL_DAMAGE).getDouble();
+            event.setDamage(damage * getDamageMultiplier(event, match.getKit()));
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFireballExplode(EntityExplodeEvent event) {
+        if (!FireballService.isFireball(event.getEntity())) return;
+        Match match = FireballService.getMatch(event.getEntity());
+        if (match == null) {
+            event.setCancelled(true);
+            return;
+        }
+        event.setYield(0);
+        if (!match.getKit().is(KitRule.BREAK_ALL_BLOCKS)) {
+            event.blockList().removeIf(block -> !match.getPlacedBlocks().contains(block.getLocation())
+                    && !match.getArena().getWhitelistedBlocks().contains(block.getType()));
+        }
+        FireballService.knockback(match, event.getEntity(), event.getLocation());
+    }
+
+    @EventHandler
     public void onEnderPearlUse(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         if (!event.getAction().isRightClick())
@@ -601,6 +642,8 @@ public class MatchListener implements Listener {
 
         Match match = profile.getMatch();
 
+        if (attacker.equals(player) && FireballService.isFireball(event.getDamager())) return;
+
         if (!attackerProfile.getMatch().getUuid().equals(match.getUuid())) {
             event.setCancelled(true);
             return;
@@ -650,6 +693,8 @@ public class MatchListener implements Listener {
             event.setCancelled(true);
             return;
         }
+
+        if (damager.equals(target) && FireballService.isFireball(event.getDamager())) return;
 
         if (event.getDamager() instanceof Player && damager.getAttackCooldown() >= 0.2) {
             Match match = targetProfile.getMatch();

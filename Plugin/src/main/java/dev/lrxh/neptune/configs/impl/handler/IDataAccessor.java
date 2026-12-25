@@ -26,6 +26,10 @@ public interface IDataAccessor {
         return getConfigFile().getConfiguration().getInt(getPath());
     }
 
+    default double getDouble() {
+        return getConfigFile().getConfiguration().getDouble(getPath());
+    }
+
     default <T> List<T> getList(Class<T> type) {
         return Objects.requireNonNull(getConfigFile().getConfiguration().getList(getPath()))
                 .stream()
@@ -69,6 +73,8 @@ public interface IDataAccessor {
             case STRING -> getConfigFile().getConfiguration().set(path, String.valueOf(rawValue.getFirst()));
             case INT ->
                     getConfigFile().getConfiguration().set(path, Integer.parseInt(String.valueOf(rawValue.getFirst())));
+            case DOUBLE ->
+                    getConfigFile().getConfiguration().set(path, Double.parseDouble(String.valueOf(rawValue.getFirst())));
             case BOOLEAN ->
                     getConfigFile().getConfiguration().set(path, Boolean.parseBoolean(String.valueOf(rawValue.getFirst())));
         }
